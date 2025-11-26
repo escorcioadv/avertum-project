@@ -1,0 +1,1124 @@
+generator client {
+  provider      = "prisma-client-js"
+  output        = "../src/generated/prisma"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id                     String                  @id @default(cuid())
+  name                   String
+  cnpj                   String?                 @unique
+  email                  String
+  phone                  String?
+  address                Json?
+  status                 TenantStatus            @default(TRIAL)
+  plan                   String?                 // DEPRECATED - use planId instead (kept for backward compatibility)
+  planId                 String?                 // Foreign key to Plan
+  planLimits             Json?
+  emailAdmin             String?
+  trialEndDate           DateTime?
+  trialEndsAt            DateTime?
+  suspensionDate         DateTime?
+  suspensionReason       String?
+  subscriptionId         String?                 @unique
+  subscriptionStatus     SubscriptionStatus?     @default(TRIAL)
+  asaasCustomerId        String?                 @unique
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+  billingCycle           BillingCycle?
+  locale                 String?
+  operationalEmail       String?
+  personType             TenantPersonType?
+  preferredPaymentMethod PaymentMethod?
+  timezone               String?
+  logo                   String?
+  cro                    String?
+  website                String?
+  responsavel            String?
+
+  // Manual access control (bypass payment verification)
+  manualAccessGranted    Boolean                 @default(false)
+  manualAccessGrantedBy  String?                 // User ID (LGPD Art. 37 - audit trail)
+  manualAccessGrantedAt  DateTime?               // Timestamp of manual access grant
+  manualAccessReason     String?                 @db.Text // Mandatory reason for LGPD compliance
+  billingEnabled         Boolean                 @default(true) // Admin can disable billing entirely
+  anonymizationLogs      AnonymizationLog[]
+  auditLogs              AuditLog[]
+  badges                 Badge[]
+  certificates           Certificate[]
+  clients                Client[]
+  complaintActions       ComplaintAction[]
+  complaintNotifications ComplaintNotification[]
+  complaints             Complaint[]
+  contentUploads         ContentUpload[]
+  courseAccess           CourseAccess[]
+  courseContents         CourseContent[]
+  courses                Course[]
+  dataExportRequests     DataExportRequest[]
+  dataRetentionPolicies  DataRetentionPolicy[]
+  documentLinks          DocumentLink[]
+  documentSubmissions    DocumentSubmission[]
+  documentTemplates      DocumentTemplate[] // DEPRECATED - for data migration only
+  documents              Document[]
+  enrollments            Enrollment[]
+  npsResponses           NPSResponse[]
+  npsSurveys             NPSSurvey[]
+  payments               Payment[]
+  privacyConsents        PrivacyConsent[]
+  slaSettings            SLASettings?
+  templateAccess         TemplateAccess[]
+  tenantIntegrations     TenantIntegration[]
+  users                  User[]
+  videosEducativos       VideoEducativo[]
+  planRef                Plan?                   @relation(fields: [planId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  manualAccessGrantor    User?                   @relation("TenantManualAccessGrantor", fields: [manualAccessGrantedBy], references: [id], onDelete: SetNull)
+
+  @@index([planId])
+  @@index([manualAccessGranted])
+  @@index([subscriptionStatus])
+  @@map("tenants")
+}
+
+model Plan {
+  id               String        @id @default(cuid())
+  name             String        @unique
+  displayName      String
+  description      String?
+
+  // Periodicidade FIXA definida pelo admin (não escolhida pelo cliente)
+  billingCycle     BillingCycle  @default(MONTHLY)
+
+  // Preço único do plano (de acordo com a periodicidade definida)
+  price            Decimal       @db.Decimal(10, 2)
+
+  currency         String        @default("BRL")
+  maxUsers         Int
+  maxComplaints    Int
+  maxDocuments     Int
+  maxNpsSurveys    Int
+  maxStorageGB     Int
+  maxWhatsappSends Int
+  maxActiveCourses Int
+  features         Json
+  trialDays        Int           @default(30)
+  popular          Boolean       @default(false)
+  enterprise       Boolean       @default(false)
+  active           Boolean       @default(true)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  tenants          Tenant[]      // Reverse relation
+
+  @@index([billingCycle])
+  @@index([active])
+  @@index([popular, billingCycle])
+  @@map("plans")
+}
+
+model User {
+  id                   String               @id @default(cuid())
+  tenantId             String?
+  email                String               @unique
+  password             String
+  name                 String
+  role                 UserRole             @default(EQUIPE)
+  status               UserStatus           // Sem default - forçar explícito sempre
+  phone                String?
+  avatar               String?
+  address              Json?
+  lastLoginAt          DateTime?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  emailVerified        Boolean?             @default(false)
+  resetPasswordExpires DateTime?
+  resetPasswordToken   String?
+  auditLogs            AuditLog[]
+  complaintActions     ComplaintAction[]
+  assignedComplaints   Complaint[]          @relation("ComplaintAssignee")
+  dataExportRequests   DataExportRequest[]
+  enrollments          Enrollment[]
+  passwordResetOTPs    PasswordResetOTP[]
+  passwordResetTokens  PasswordResetToken[]
+  privacyConsents      PrivacyConsent[]
+  refreshTokens        RefreshToken[]
+  systemConfigs        SystemConfig[]
+  tenant               Tenant?              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  manualAccessGrants   Tenant[]             @relation("TenantManualAccessGrantor")
+
+  @@map("users")
+}
+
+model Client {
+  id               String       @id @default(cuid())
+  tenantId         String
+  name             String
+  email            String?
+  phone            String?
+  cpf              String?
+  birthDate        DateTime?
+  address          Json?
+  password         String
+  status           ClientStatus @default(ACTIVE)
+  tags             String[]     @default([])
+  notes            String?
+  customFields     Json?
+  totalComplaints  Int          @default(0)
+  lastComplaintAt  DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  tenant           Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, email])
+  @@unique([tenantId, cpf])
+  @@index([tenantId])
+  @@index([email])
+  @@map("clients")
+}
+
+model Complaint {
+  id             String                  @id @default(cuid())
+  tenantId       String
+  protocol       String
+  patientName    String
+  patientEmail   String?
+  patientPhone   String?
+  type           ComplaintType           @default(GERAL)
+  title          String?
+  description    String
+  priority       Priority                @default(MEDIA)
+  status         ComplaintStatus         @default(ABERTA)
+  slaDeadline    DateTime?
+  slaViolated    Boolean                 @default(false)
+  assigneeId     String?
+  aiCategory     String?
+  aiConfidence   Float?
+  isAiClassified Boolean                 @default(false)
+  attachments    Json?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+  resolvedAt     DateTime?
+  closedAt       DateTime?
+  actions        ComplaintAction[]
+  notifications  ComplaintNotification[]
+  assignee       User?                   @relation("ComplaintAssignee", fields: [assigneeId], references: [id])
+  tenant         Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, protocol])
+  @@index([tenantId])
+  @@map("complaints")
+}
+
+model ComplaintAction {
+  id          String     @id @default(cuid())
+  tenantId    String
+  complaintId String
+  userId      String?
+  type        ActionType
+  message     String?
+  details     Json?
+  createdAt   DateTime   @default(now())
+  complaint   Complaint  @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  tenant      Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user        User?      @relation(fields: [userId], references: [id])
+
+  @@map("complaint_actions")
+}
+
+model ComplaintNotification {
+  id          String             @id @default(cuid())
+  tenantId    String
+  complaintId String
+  type        NotificationType
+  recipient   String
+  subject     String?
+  message     String
+  status      NotificationStatus @default(PENDING)
+  createdAt   DateTime           @default(now())
+  sentAt      DateTime?
+  complaint   Complaint          @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  tenant      Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("complaint_notifications")
+}
+
+model DocumentTemplate {
+  id             String           @id @default(cuid())
+  tenantId       String?          // DEPRECATED - Keep temporarily for data migration
+  name           String
+  description    String?
+  category       String
+  version        String           @default("1.0")
+  fields         Json
+  content        String?          @db.Text // HTML template with dynamic fields {{field}}
+  pdfUrl         String?          // Optional - for PDF-based templates
+  isActive       Boolean          @default(true)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  links          DocumentLink[]
+  tenant         Tenant?          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tenantAccess   TemplateAccess[] // Templates can be shared with multiple tenants
+
+  @@map("document_templates")
+}
+
+model TemplateAccess {
+  id         String           @id @default(cuid())
+  templateId String
+  tenantId   String
+  grantedAt  DateTime         @default(now())
+  grantedBy  String?          // User ID who granted access (for audit)
+  template   DocumentTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  tenant     Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([templateId, tenantId])
+  @@index([templateId])
+  @@index([tenantId])
+  @@map("template_access")
+}
+
+model DocumentLink {
+  id             String               @id @default(cuid())
+  tenantId       String
+  templateId     String
+  token          String               @unique
+  name           String?
+  expiresAt      DateTime?
+  maxUses        Int?                 @default(1)
+  usedCount      Int                  @default(0)
+  remindersSent  Int                  @default(0)
+  lastReminderAt DateTime?
+  reminderDays   Int[]                @default([2, 5, 7])
+  isActive       Boolean              @default(true)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+  template       DocumentTemplate     @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  tenant         Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  submissions    DocumentSubmission[]
+
+  @@map("document_links")
+}
+
+model DocumentSubmission {
+  id        String           @id @default(cuid())
+  tenantId  String
+  linkId    String
+  formData  Json
+  status    SubmissionStatus @default(SUBMITTED)
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+  link      DocumentLink     @relation(fields: [linkId], references: [id], onDelete: Cascade)
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  documents Document[]
+
+  @@map("document_submissions")
+}
+
+model Document {
+  id                String              @id @default(cuid())
+  tenantId          String
+  submissionId      String?
+  name              String
+  type              String
+  status            DocumentStatus      @default(GENERATED)
+  pdfUrl            String?
+  signedPdfUrl      String?
+  signatureProvider String?
+  signatureId       String?
+  sha256Hash        String?
+  metadata          Json?
+  patientEmail      String?
+  patientUserId     String?
+  category          String?
+  fileSize          BigInt?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+  signedAt          DateTime?
+  submission        DocumentSubmission? @relation(fields: [submissionId], references: [id])
+  tenant            Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([patientEmail])
+  @@index([patientUserId])
+  @@map("documents")
+}
+
+model NPSSurvey {
+  id              String        @id @default(cuid())
+  tenantId        String
+  name            String?
+  description     String?
+  linkToken       String        @unique
+  expiresAt       DateTime?
+  isActive        Boolean       @default(true)
+  channel         String?
+  customQuestions Json?         // Perguntas customizadas opcionais
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  responses       NPSResponse[]
+  tenant          Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("nps_surveys")
+}
+
+model NPSResponse {
+  id              String      @id @default(cuid())
+  tenantId        String
+  surveyId        String
+  patientName     String?
+  patientEmail    String?
+  score           Int
+  comment         String?
+  category        NPSCategory
+  customAnswers   Json?       // Respostas às perguntas customizadas
+  createdAt       DateTime    @default(now())
+  survey          NPSSurvey   @relation(fields: [surveyId], references: [id], onDelete: Cascade)
+  tenant          Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("nps_responses")
+}
+
+model Course {
+  id            String         @id @default(cuid())
+  tenantId      String?        // DEPRECATED - Use courseAccess for multi-tenant instead
+  name          String
+  description   String?
+  videoUrl      String?        // URL do vídeo principal do curso
+  tags          String[]       @default([])
+  objectives    String[]       @default([])
+  duration      Int?
+  type          CourseType     @default(MICROLEARNING)
+  isActive      Boolean        @default(true)
+  isPublished   Boolean        @default(false)
+  passingScore  Int?           @default(80)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  tenant        Tenant?        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  enrollments   Enrollment[]
+  lessons       Lesson[]
+  quizQuestions QuizQuestion[]
+  courseAccess  CourseAccess[] // Multi-tenant access control
+
+  @@map("courses")
+}
+
+model Lesson {
+  id          String     @id @default(cuid())
+  courseId    String
+  title       String
+  description String?
+  videoUrl    String?
+  content     String?
+  duration    Int?
+  order       Int
+  videoType   VideoType? @default(UPLOADED)
+  isActive    Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  course      Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@map("lessons")
+}
+
+model CourseAccess {
+  id         String   @id @default(cuid())
+  courseId   String
+  tenantId   String
+  grantedAt  DateTime @default(now())
+  grantedBy  String?  // User ID who granted access (for audit - LGPD Art. 37)
+  course     Course   @relation(fields: [courseId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+  tenant     Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([courseId, tenantId])
+  @@index([courseId])
+  @@index([tenantId])
+  @@map("course_access")
+}
+
+model Enrollment {
+  id            String           @id @default(cuid())
+  tenantId      String
+  userId        String
+  courseId      String
+  status        EnrollmentStatus @default(NOT_STARTED)
+  progress      Int              @default(0)
+  quizAttempts  Int              @default(0)
+  lastQuizScore Float?
+  bestQuizScore Float?
+  passed        Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  startedAt     DateTime?
+  completedAt   DateTime?
+  certificate   Certificate?
+  course        Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  tenant        Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quizResults   QuizResult[]
+
+  @@unique([userId, courseId])
+  @@map("enrollments")
+}
+
+model QuizQuestion {
+  id            String   @id @default(cuid())
+  courseId      String
+  question      String
+  options       Json
+  correctAnswer String
+  explanation   String?
+  order         Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@map("quiz_questions")
+}
+
+model QuizResult {
+  id             String     @id @default(cuid())
+  enrollmentId   String
+  score          Float
+  correctAnswers Int
+  totalQuestions Int
+  passed         Boolean
+  attempt        Int
+  answers        Json?
+  createdAt      DateTime   @default(now())
+  enrollment     Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@map("quiz_results")
+}
+
+model Certificate {
+  id               String     @id @default(cuid())
+  tenantId         String
+  enrollmentId     String     @unique
+  participantName  String
+  clinicName       String
+  courseName       String
+  pdfUrl           String?
+  verificationCode String     @unique
+  validUntil       DateTime
+  isExpired        Boolean    @default(false)
+  renewedFrom      String?
+  issuedAt         DateTime   @default(now())
+  enrollment       Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  tenant           Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("certificates")
+}
+
+model Badge {
+  id          String     @id @default(cuid())
+  tenantId    String
+  type        BadgeType
+  level       BadgeLevel @default(BASICO)
+  name        String
+  description String?
+  iconUrl     String?
+  issuedAt    DateTime   @default(now())
+  expiresAt   DateTime?
+  tenant      Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("badges")
+}
+
+model CourseContent {
+  id           String       @id @default(cuid())
+  tenantId     String?
+  tipo         ContentType
+  titulo       String
+  descricao    String?
+  conteudo     Json
+  quiz         Json?
+  tags         String[]
+  nivel        ContentLevel @default(BASICO)
+  ordem        Int          @default(0)
+  ativo        Boolean      @default(true)
+  versao       Int          @default(1)
+  publicadoEm  DateTime?
+  criadoEm     DateTime     @default(now())
+  atualizadoEm DateTime     @updatedAt
+  tenant       Tenant?      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("course_contents")
+}
+
+model ContentUpload {
+  id            String   @id @default(cuid())
+  tenantId      String?
+  originalName  String
+  fileName      String
+  mimeType      String
+  size          Int
+  url           String
+  thumbnailUrl  String?
+  duration      Int?
+  resolution    String?
+  processed     Boolean  @default(false)
+  transcription String?
+  uploadedAt    DateTime @default(now())
+  tenant        Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("content_uploads")
+}
+
+model VideoEducativo {
+  id                     String        @id @default(cuid())
+  tenantId               String?
+  titulo                 String
+  descricao              String?
+  categoria              VideoCategory
+  videoUrl               String
+  duracao                Int
+  recursosAdicionais     Json?
+  relacionados           String[]
+  visualizacoes          Int           @default(0)
+  curtidas               Int           @default(0)
+  comentariosHabilitados Boolean       @default(true)
+  ativo                  Boolean       @default(true)
+  criadoEm               DateTime      @default(now())
+  atualizadoEm           DateTime      @updatedAt
+  tenant                 Tenant?       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("videos_educativos")
+}
+
+model ContentVersion {
+  id          String   @id @default(cuid())
+  contentId   String
+  contentType String
+  version     Int
+  changes     Json
+  data        Json
+  authorId    String?
+  authorName  String
+  createdAt   DateTime @default(now())
+
+  @@map("content_versions")
+}
+
+model PrivacyConsent {
+  id               String      @id @default(cuid())
+  tenantId         String
+  userId           String?
+  consentType      ConsentType
+  accepted         Boolean     @default(false)
+  ipAddress        String?
+  userAgent        String?
+  version          String      @default("1.0")
+  dataSubjectName  String?
+  dataSubjectEmail String?
+  createdAt        DateTime    @default(now())
+  revokedAt        DateTime?
+  tenant           Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user             User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("privacy_consents")
+}
+
+model DataRetentionPolicy {
+  id                   String               @id @default(cuid())
+  tenantId             String?
+  dataType             DataType
+  retentionDays        Int
+  actionAfterRetention ActionAfterRetention
+  isActive             Boolean              @default(true)
+  gracePeriodDays      Int                  @default(30)
+  notifyBeforeDays     Json?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  tenant               Tenant?              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("data_retention_policies")
+}
+
+model DataExportRequest {
+  id             String              @id @default(cuid())
+  tenantId       String
+  userId         String?
+  requesterName  String
+  requesterEmail String
+  requesterType  RequesterType
+  requestType    ExportRequestType
+  dataCategories Json
+  dateRange      Json?
+  status         ExportRequestStatus @default(PENDING)
+  reason         String?
+  fileUrl        String?
+  fileSize       BigInt?
+  sha256Hash     String?
+  createdAt      DateTime            @default(now())
+  processedAt    DateTime?
+  expiresAt      DateTime?
+  tenant         Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user           User?               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("data_export_requests")
+}
+
+model AnonymizationLog {
+  id               String                 @id @default(cuid())
+  tenantId         String
+  tableName        String
+  recordsAffected  Int
+  operation        AnonymizationOperation
+  reason           String?
+  fieldsAnonymized Json
+  preserveStats    Boolean                @default(true)
+  executedBy       String?
+  automatedTrigger String?
+  executedAt       DateTime               @default(now())
+  tenant           Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("anonymization_logs")
+}
+
+model RefreshToken {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  tokenHash String   @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  isRevoked Boolean  @default(false) @map("is_revoked")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([expiresAt])
+  @@map("refresh_tokens")
+}
+
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String   @map("user_id")
+  tokenHash String   @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  isUsed    Boolean  @default(false) @map("is_used")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+model PasswordResetOTP {
+  id          String    @id @default(cuid())
+  userId      String
+  code        String
+  codeHash    String
+  attempts    Int       @default(0)
+  maxAttempts Int       @default(3)
+  expiresAt   DateTime
+  isUsed      Boolean   @default(false)
+  createdAt   DateTime  @default(now())
+  usedAt      DateTime?
+  ipAddress   String?
+  userAgent   String?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([codeHash])
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_otps")
+}
+
+model TenantIntegration {
+  id           String              @id @default(cuid())
+  tenantId     String              @map("tenant_id")
+  provider     IntegrationProvider
+  accessToken  String?             @map("access_token")
+  refreshToken String?             @map("refresh_token")
+  isActive     Boolean             @default(true) @map("is_active")
+  configuredBy String              @map("configured_by")
+  settings     Json?
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+  tenant       Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, provider])
+  @@index([tenantId])
+  @@index([provider])
+  @@map("tenant_integrations")
+}
+
+model AuditLog {
+  id                String   @id @default(cuid())
+  action            String
+  severity          String
+  userId            String?  @map("user_id")
+  tenantId          String?  @map("tenant_id")
+  ip                String   @db.VarChar(45)
+  userAgent         String   @map("user_agent")
+  resource          String?  @db.VarChar(255)
+  resourceId        String?  @map("resource_id") @db.VarChar(255)
+  details           String?
+  success           Boolean  @default(true)
+  errorMessage      String?  @map("error_message")
+  errorCode         String?  @map("error_code") @db.VarChar(100)
+  timestamp         DateTime @default(now())
+  country           String?  @db.VarChar(10)
+  city              String?  @db.VarChar(100)
+  deviceFingerprint String?  @map("device_fingerprint") @db.VarChar(255)
+  tenant            Tenant?  @relation(fields: [tenantId], references: [id])
+  user              User?    @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([tenantId])
+  @@index([action])
+  @@index([severity])
+  @@index([timestamp])
+  @@index([ip])
+  @@index([success])
+  @@map("audit_logs")
+}
+
+model SystemConfig {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     String
+  encrypted Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  updatedBy String?
+  user      User?    @relation(fields: [updatedBy], references: [id])
+
+  @@map("system_configs")
+}
+
+model Payment {
+  id                  String         @id @default(cuid())
+  tenantId            String
+  asaasId             String?        @unique
+  asaasCustomerId     String?
+  asaasSubscriptionId String?
+  amount              Decimal        @db.Decimal(10, 2)
+  netValue            Decimal?       @db.Decimal(10, 2)
+  status              PaymentStatus  @default(PENDING)
+  paymentMethod       PaymentMethod?
+  billingType         String?
+  dueDate             DateTime?
+  paymentDate         DateTime?
+  invoiceUrl          String?
+  bankSlipUrl         String?
+  pixQrCode           String?
+  pixCopyPaste        String?
+  description         String?
+  externalReference   String?
+  metadata            Json?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+  tenant              Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([asaasId])
+  @@index([status])
+  @@map("payments")
+}
+
+model SLASettings {
+  id                          String    @id @default(cuid())
+  tenantId                    String    @unique
+  tenant                      Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  escalationEnabled           Boolean   @default(false)
+  escalationHours             Int?
+  notifyOnViolation           Boolean   @default(true)
+  notifyBeforeViolation       Boolean   @default(false)
+  warningHoursBeforeViolation Int?
+  notificationEmails          String[]
+  createdAt                   DateTime  @default(now())
+  updatedAt                   DateTime  @updatedAt
+  rules                       SLARule[]
+
+  @@map("sla_settings")
+}
+
+model SLARule {
+  id            String      @id @default(cuid())
+  settingsId    String
+  settings      SLASettings @relation(fields: [settingsId], references: [id], onDelete: Cascade)
+  type          String
+  priority      String
+  deadlineHours Int
+  warningHours  Int?
+  description   String?
+  order         Int         @default(0)
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@map("sla_rules")
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  CANCELLED
+  TRIAL
+}
+
+enum AuditCategory {
+  TENANT
+  PLAN
+  SECURITY
+  DATA
+  USER
+  COMPLAINT
+  DOCUMENT
+  NPS
+  EDUCATION
+  PRIVACY
+  SYSTEM
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  EQUIPE
+  PACIENTE
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum ClientStatus {
+  ACTIVE
+  INACTIVE
+  BLOCKED
+}
+
+enum ComplaintType {
+  ATENDIMENTO
+  FINANCEIRO
+  TRATAMENTO
+  ESTRUTURA
+  GERAL
+}
+
+enum Priority {
+  BAIXA
+  MEDIA
+  ALTA
+  URGENTE
+}
+
+enum ComplaintStatus {
+  ABERTA
+  EM_ANALISE
+  RESOLVIDA
+  ENCERRADA
+}
+
+enum ActionType {
+  STATUS_CHANGE
+  COMMENT
+  ASSIGNMENT
+  ATTACHMENT
+  EMAIL_SENT
+  SYSTEM_ACTION
+  CHAT_MESSAGE
+}
+
+enum NotificationType {
+  COMPLAINT_CREATED
+  COMPLAINT_UPDATED
+  COMPLAINT_RESOLVED
+  SLA_WARNING
+  SLA_VIOLATED
+  SYSTEM
+  COMPLAINT_UPDATE
+  DOCUMENT_READY
+  NPS_RESPONSE
+  EDUCATION_REMINDER
+  PAYMENT_REMINDER
+  SECURITY_ALERT
+  USER_MENTION
+  DEADLINE_REMINDER
+  MAINTENANCE
+}
+
+enum NotificationStatus {
+  PENDING
+  SENT
+  FAILED
+  UNREAD
+  READ
+  ARCHIVED
+}
+
+enum SubmissionStatus {
+  SUBMITTED
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum DocumentStatus {
+  GENERATED
+  SENT_FOR_SIGNATURE
+  SIGNED
+  COMPLETED
+  CANCELLED
+}
+
+enum NPSCategory {
+  PROMOTOR
+  NEUTRO
+  DETRATOR
+}
+
+enum CourseType {
+  MICROLEARNING
+  EDUCATIVO
+}
+
+enum EnrollmentStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum BadgeType {
+  PRONTUARIO_SEGURO
+  ATENDIMENTO_EXCELENTE
+  COMPLIANCE_LGPD
+  GESTAO_RISCOS
+}
+
+enum BadgeLevel {
+  BASICO
+  INTERMEDIARIO
+  AVANCADO
+}
+
+enum ContentType {
+  VIDEO_QUIZ
+  VIDEO_INFO
+  DOCUMENTO
+  PODCAST
+}
+
+enum ContentLevel {
+  BASICO
+  INTERMEDIARIO
+  AVANCADO
+}
+
+enum VideoCategory {
+  DICA
+  ATUALIZACAO
+  CASO_PRATICO
+  LEGISLACAO
+}
+
+enum VideoType {
+  UPLOADED
+  YOUTUBE
+  VIMEO
+}
+
+enum ConsentType {
+  TERMS_OF_USE
+  PRIVACY_POLICY
+  DATA_PROCESSING
+  MARKETING
+  COOKIES
+}
+
+enum DataType {
+  PERSONAL_DATA
+  SENSITIVE_DATA
+  COMPLAINT_DATA
+  DOCUMENT_DATA
+  NPS_DATA
+  EDUCATION_DATA
+  AUDIT_LOGS
+}
+
+enum ActionAfterRetention {
+  DELETE
+  ANONYMIZE
+  ARCHIVE
+  NOTIFY_ADMIN
+}
+
+enum RequesterType {
+  USER
+  PATIENT
+  LEGAL_REPRESENTATIVE
+}
+
+enum ExportRequestType {
+  FULL_DATA
+  PERSONAL_DATA_ONLY
+  SPECIFIC_CATEGORIES
+  AUDIT_TRAIL
+}
+
+enum ExportRequestStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  EXPIRED
+}
+
+enum AnonymizationOperation {
+  FULL_ANONYMIZATION
+  PARTIAL_ANONYMIZATION
+  PSEUDONYMIZATION
+  DATA_DELETION
+}
+
+enum IntegrationProvider {
+  GOOGLE_DRIVE
+  ONEDRIVE
+  DROPBOX
+  AWS_S3
+  CLICKSIGN
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  OVERDUE
+  SUSPENDED
+  CANCELLED
+  PENDING
+}
+
+enum TenantPersonType {
+  PF
+  PJ
+}
+
+enum BillingCycle {
+  MONTHLY
+  QUARTERLY
+  SEMIANNUALLY
+  YEARLY
+}
+
+enum PaymentStatus {
+  PENDING
+  CONFIRMED
+  RECEIVED
+  OVERDUE
+  REFUNDED
+  CANCELLED
+  FAILED
+}
+
+enum PaymentMethod {
+  CREDIT_CARD
+  BOLETO
+  PIX
+  UNDEFINED
+}

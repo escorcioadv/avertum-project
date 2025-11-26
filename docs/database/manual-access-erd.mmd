@@ -1,0 +1,57 @@
+erDiagram
+    Tenant ||--o{ User : "has users"
+    User ||--o{ Tenant : "grants manual access"
+    Tenant ||--o| Plan : "subscribes to"
+
+    Tenant {
+        string id PK "UUID"
+        string name "Tenant name"
+        string cnpj UK "CNPJ (optional)"
+        string email "Contact email"
+        string planId FK "Plan reference"
+        enum status "ACTIVE/SUSPENDED/TRIAL"
+        enum subscriptionStatus "ACTIVE/OVERDUE/etc"
+
+        boolean manualAccessGranted "Manual bypass flag"
+        string manualAccessGrantedBy FK "User who granted access"
+        datetime manualAccessGrantedAt "When access was granted"
+        text manualAccessReason "LGPD audit reason"
+        boolean billingEnabled "Enable/disable billing"
+
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    User {
+        string id PK "UUID"
+        string tenantId FK "Belongs to tenant"
+        string email UK "User email"
+        string name "User name"
+        enum role "SUPER_ADMIN/ADMIN/EQUIPE"
+        enum status "ACTIVE/INACTIVE"
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    Plan {
+        string id PK "UUID"
+        string name UK "Plan name"
+        decimal price "Plan price"
+        enum billingCycle "MONTHLY/YEARLY"
+        int maxUsers "User limit"
+        int maxComplaints "Complaint limit"
+        boolean active "Plan active flag"
+    }
+
+    AuditLog {
+        string id PK "UUID"
+        string tenantId FK "Related tenant"
+        string userId FK "User who performed action"
+        string action "Action type"
+        string resource "Resource affected"
+        string details "Operation details"
+        datetime timestamp "When action occurred"
+    }
+
+    Tenant ||--o{ AuditLog : "has audit logs"
+    User ||--o{ AuditLog : "performs actions"

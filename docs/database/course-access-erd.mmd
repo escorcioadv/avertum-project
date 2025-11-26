@@ -1,0 +1,112 @@
+erDiagram
+    Tenant ||--o{ CourseAccess : "has"
+    Tenant ||--o{ Course : "owns (deprecated)"
+    Tenant ||--o{ Enrollment : "has"
+    Tenant ||--o{ User : "has"
+
+    Course ||--o{ CourseAccess : "shared-with"
+    Course ||--o{ Lesson : "contains"
+    Course ||--o{ QuizQuestion : "contains"
+    Course ||--o{ Enrollment : "enrolled-in"
+
+    User ||--o{ Enrollment : "enrolls"
+    User ||--o{ CourseAccess : "grants (audit)"
+
+    Enrollment ||--o| Certificate : "earns"
+
+    Tenant {
+        cuid id PK
+        string name
+        string email
+        enum status
+        datetime createdAt
+    }
+
+    Course {
+        cuid id PK
+        string tenantId FK "DEPRECATED"
+        string name
+        text description
+        string videoUrl "NEW - URL do vídeo principal"
+        string_array tags "NEW - Tags para categorização"
+        string_array objectives "NEW - Objetivos de aprendizagem"
+        int duration
+        enum type
+        boolean isActive
+        boolean isPublished
+        int passingScore
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    CourseAccess {
+        cuid id PK
+        string courseId FK "NOT NULL"
+        string tenantId FK "NOT NULL"
+        datetime grantedAt "DEFAULT NOW"
+        string grantedBy FK "User ID - LGPD Audit"
+    }
+
+    Lesson {
+        cuid id PK
+        string courseId FK
+        string title
+        text description
+        string videoUrl
+        text content
+        int duration
+        int order
+        enum videoType
+        boolean isActive
+        datetime createdAt
+    }
+
+    QuizQuestion {
+        cuid id PK
+        string courseId FK
+        string question
+        json options
+        string correctAnswer
+        text explanation
+        int order
+    }
+
+    Enrollment {
+        cuid id PK
+        string tenantId FK
+        string userId FK
+        string courseId FK
+        enum status
+        int progress
+        int quizAttempts
+        float lastQuizScore
+        float bestQuizScore
+        boolean passed
+        datetime createdAt
+        datetime startedAt
+        datetime completedAt
+    }
+
+    Certificate {
+        cuid id PK
+        string tenantId FK
+        string enrollmentId FK "UNIQUE"
+        string participantName
+        string clinicName
+        string courseName
+        string pdfUrl
+        string verificationCode "UNIQUE"
+        datetime validUntil
+        boolean isExpired
+        datetime issuedAt
+    }
+
+    User {
+        cuid id PK
+        string tenantId FK
+        string email "UNIQUE"
+        string name
+        enum role
+        enum status
+        datetime createdAt
+    }

@@ -1,0 +1,60 @@
+erDiagram
+    Tenant ||--o| Plan : "planRef (planId FK)"
+    Plan ||--o{ Tenant : "tenants (reverse relation)"
+
+    Tenant {
+        string id PK "cuid"
+        string name
+        string cnpj UK "nullable"
+        string email
+        string phone "nullable"
+        json address "nullable"
+        enum status "TRIAL, ACTIVE, SUSPENDED, CANCELLED"
+        string plan "DEPRECATED - use planId"
+        string planId FK "nullable - references Plan.id"
+        json planLimits "nullable"
+        string emailAdmin "nullable"
+        datetime trialEndDate "nullable"
+        datetime trialEndsAt "nullable"
+        datetime suspensionDate "nullable"
+        string suspensionReason "nullable"
+        string subscriptionId UK "nullable"
+        enum subscriptionStatus "TRIAL, ACTIVE, OVERDUE, etc"
+        string asaasCustomerId UK "nullable"
+        datetime createdAt
+        datetime updatedAt
+        enum billingCycle "MONTHLY, QUARTERLY, YEARLY"
+        string locale "nullable"
+        string operationalEmail "nullable"
+        enum personType "PF, PJ"
+        enum preferredPaymentMethod "CREDIT_CARD, BOLETO, PIX"
+        string timezone "nullable"
+        string logo "nullable"
+        string cro "nullable"
+        string website "nullable"
+        string responsavel "nullable"
+    }
+
+    Plan {
+        string id PK "cuid"
+        string name UK
+        string displayName
+        string description "nullable"
+        enum billingCycle "MONTHLY, QUARTERLY, YEARLY - FIXED per plan"
+        decimal price "10,2 - Price for the billing cycle"
+        string currency "default: BRL"
+        int maxUsers
+        int maxComplaints
+        int maxDocuments
+        int maxNpsSurveys
+        int maxStorageGB
+        int maxWhatsappSends
+        int maxActiveCourses
+        json features
+        int trialDays "default: 30"
+        boolean popular "default: false"
+        boolean enterprise "default: false"
+        boolean active "default: true"
+        datetime createdAt
+        datetime updatedAt
+    }

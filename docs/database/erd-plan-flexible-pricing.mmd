@@ -1,0 +1,47 @@
+erDiagram
+    Plan {
+        string id PK "CUID"
+        string name UK "Identificador único do plano"
+        string displayName "Nome para exibição"
+        string description "Descrição do plano"
+        json pricingOptions "Preços por ciclo: {MONTHLY: 99.90, QUARTERLY: 279.90, YEARLY: 999.90}"
+        enum defaultCycle "Ciclo padrão (MONTHLY, QUARTERLY, SEMIANNUALLY, YEARLY)"
+        enum_array availableCycles "Ciclos disponíveis para o plano"
+        string currency "Moeda (BRL)"
+        int maxUsers "Limite de usuários"
+        int maxComplaints "Limite de reclamações"
+        int maxDocuments "Limite de documentos"
+        int maxNpsSurveys "Limite de pesquisas NPS"
+        int maxStorageGB "Limite de armazenamento (GB)"
+        int maxWhatsappSends "Limite de envios WhatsApp"
+        int maxActiveCourses "Limite de cursos ativos"
+        json features "Features incluídas: {aiClassification: true, slaManagement: true}"
+        int trialDays "Dias de trial"
+        boolean popular "Plano popular (destaque)"
+        boolean enterprise "Plano enterprise (contato comercial)"
+        boolean active "Plano ativo"
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    Tenant {
+        string id PK
+        string name
+        string plan "Referência ao plano (via name)"
+        enum billingCycle "Ciclo de cobrança escolhido"
+        json planLimits "Limites específicos do tenant"
+        datetime createdAt
+    }
+
+    Tenant ||--o| Plan : "escolhe plano via name"
+
+    %% Estrutura do JSON pricingOptions
+    %% {
+    %%   "MONTHLY": 99.90,
+    %%   "QUARTERLY": 279.90,
+    %%   "SEMIANNUALLY": 529.90,
+    %%   "YEARLY": 999.90
+    %% }
+
+    %% availableCycles define quais chaves são válidas
+    %% Ex: ["MONTHLY", "YEARLY"] = apenas esses ciclos disponíveis

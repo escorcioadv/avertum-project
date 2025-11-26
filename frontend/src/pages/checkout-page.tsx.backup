@@ -1,0 +1,672 @@
+import { useState, useEffect } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { toast } from 'react-hot-toast'
+import { LoadingSpinner } from '@/components/ui/loading-spinner'
+import { PlansService, type Plan } from '@/services/plans'
+import { paymentApi } from '@/services/payment'
+import {
+  CreditCardIcon,
+  DocumentTextIcon,
+  QrCodeIcon,
+  CheckIcon
+} from '@heroicons/react/24/outline'
+
+type PaymentMethod = 'CREDIT_CARD' | 'BOLETO' | 'PIX'
+type BillingCycle = 'monthly' | 'quarterly' | 'semiannually' | 'yearly'
+
+export const CheckoutPage = () => {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const planId = searchParams.get('planId')
+
+  const [loading, setLoading] = useState(true)
+  const [submitting, setSubmitting] = useState(false)
+  const [plan, setPlan] = useState<Plan | null>(null)
+  const [step, setStep] = useState(1)
+
+  // Form data
+  const [formData, setFormData] = useState({
+    // Customer data
+    name: '',
+    email: '',
+    cpfCnpj: '',
+    phone: '',
+    companyName: '',
+
+    // Payment data
+    billingCycle: 'monthly' as BillingCycle,
+    paymentMethod: 'CREDIT_CARD' as PaymentMethod,
+
+    // Credit card data
+    cardNumber: '',
+    cardHolder: '',
+    expiryMonth: '',
+    expiryYear: '',
+    cvv: '',
+
+    // Terms
+    acceptTerms: false,
+    acceptPrivacy: false
+  })
+
+  // Load plan details
+  useEffect(() => {
+    if (!planId) {
+      navigate('/')
+      toast.error('Plano não selecionado')
+      return
+    }
+
+    const loadPlan = async () => {
+      try {
+        setLoading(true)
+        const plans = await PlansService.getPublicPlans()
+        const selectedPlan = plans.find(p => p.id === planId)
+
+        if (!selectedPlan) {
+          throw new Error('Plano não encontrado')
+        }
+
+        setPlan(selectedPlan)
+      } catch (error) {
+        console.error('Error loading plan:', error)
+        toast.error('Erro ao carregar plano')
+        navigate('/')
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadPlan()
+  }, [planId, navigate])
+
+  // Calculate price based on billing cycle
+  const calculatePrice = () => {
+    if (!plan) {
+      return {
+        total: 0,
+        discount: 0,
+        finalPrice: 0
+      }
+    }
+
+    const multipliers = {
+      monthly: 1,
+      quarterly: 3,
+      semiannually: 6,
+      yearly: 12
+    }
+
+    const discounts = {
+      monthly: 0,
+      quarterly: 0.05, // 5% discount
+      semiannually: 0.1, // 10% discount
+      yearly: 0.2 // 20% discount
+    }
+
+    const multiplier = multipliers[formData.billingCycle]
+    const discount = discounts[formData.billingCycle]
+    const total = plan.monthlyPrice * multiplier
+    const finalPrice = total * (1 - discount)
+
+    return {
+      total,
+      discount: total * discount,
+      finalPrice
+    }
+  }
+
+  const formatCPFCNPJ = (value: string) => {
+    const cleaned = value.replace(/\D/g, '')
+    if (cleaned.length <= 11) {
+      // Format as CPF: 000.000.000-00
+      return cleaned
+        .replace(/(\d{3})(\d)/, '$1.$2')
+        .replace(/(\d{3})(\d)/, '$1.$2')
+        .replace(/(\d{3})(\d{1,2})$/, '$1-$2')
+    } else {
+      // Format as CNPJ: 00.000.000/0000-00
+      return cleaned
+        .replace(/(\d{2})(\d)/, '$1.$2')
+        .replace(/(\d{3})(\d)/, '$1.$2')
+        .replace(/(\d{3})(\d)/, '$1/$2')
+        .replace(/(\d{4})(\d{1,2})$/, '$1-$2')
+    }
+  }
+
+  const formatCardNumber = (value: string) => {
+    return value
+      .replace(/\D/g, '')
+      .replace(/(\d{4})(?=\d)/g, '$1 ')
+      .trim()
+  }
+
+  const formatPhone = (value: string) => {
+    const cleaned = value.replace(/\D/g, '')
+    if (cleaned.length <= 10) {
+      // Format as: (00) 0000-0000
+      return cleaned
+        .replace(/(\d{2})(\d)/, '($1) $2')
+        .replace(/(\d{4})(\d)/, '$1-$2')
+    } else {
+      // Format as: (00) 00000-0000
+      return cleaned
+        .replace(/(\d{2})(\d)/, '($1) $2')
+        .replace(/(\d{5})(\d)/, '$1-$2')
+    }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    if (!plan) return
+
+    // Validate step
+    if (step === 1) {
+      // Validate customer data
+      if (!formData.name || !formData.email || !formData.cpfCnpj) {
+        toast.error('Por favor, preencha todos os campos obrigatórios')
+        return
+      }
+      setStep(2)
+      return
+    }
+
+    if (step === 2) {
+      // Validate payment method
+      if (formData.paymentMethod === 'CREDIT_CARD') {
+        if (!formData.cardNumber || !formData.cardHolder || !formData.expiryMonth || !formData.expiryYear || !formData.cvv) {
+          toast.error('Por favor, preencha todos os dados do cartão')
+          return
+        }
+      }
+      setStep(3)
+      return
+    }
+
+    // Step 3 - Submit checkout
+    if (!formData.acceptTerms) {
+      toast.error('Por favor, aceite os termos e condições')
+      return
+    }
+
+    try {
+      setSubmitting(true)
+
+      const checkoutData = {
+        planId: plan.id,
+        billingCycle: formData.billingCycle,
+        paymentMethod: formData.paymentMethod,
+        customerData: {
+          name: formData.name,
+          email: formData.email,
+          cpfCnpj: formData.cpfCnpj.replace(/\D/g, ''),
+          phone: formData.phone.replace(/\D/g, ''),
+          companyName: formData.companyName
+        },
+        creditCard: formData.paymentMethod === 'CREDIT_CARD' ? {
+          holderName: formData.cardHolder,
+          number: formData.cardNumber.replace(/\D/g, ''),
+          expiryMonth: formData.expiryMonth,
+          expiryYear: formData.expiryYear,
+          ccv: formData.cvv
+        } : undefined
+      }
+
+      const result = await paymentApi.checkout(checkoutData)
+
+      toast.success('Assinatura criada com sucesso!')
+
+      // Redirect to setup password or dashboard
+      if (result.redirectUrl) {
+        navigate(result.redirectUrl)
+      } else {
+        navigate('/login')
+      }
+    } catch (error: any) {
+      console.error('Checkout error:', error)
+      toast.error(error.response?.data?.error || 'Erro ao processar pagamento')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <LoadingSpinner />
+      </div>
+    )
+  }
+
+  if (!plan) {
+    return null
+  }
+
+  const pricing = calculatePrice()
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      {/* Header */}
+      <header className="bg-white shadow-sm">
+        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <img src="/logo.png" alt="OdontoGest Pro" className="h-8" />
+            <div className="flex items-center space-x-4">
+              <span className="text-sm text-gray-500">Checkout Seguro</span>
+              <svg className="h-5 w-5 text-green-500" fill="currentColor" viewBox="0 0 20 20">
+                <path fillRule="evenodd" d="M2.166 4.999A11.954 11.954 0 0010 1.944 11.954 11.954 0 0017.834 5c.11.65.166 1.32.166 2.001 0 5.225-3.34 9.67-8 11.317C5.34 16.67 2 12.225 2 7c0-.682.057-1.35.166-2.001zm11.541 3.708a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+              </svg>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          {/* Main Form */}
+          <div className="lg:col-span-2">
+            {/* Progress Steps */}
+            <div className="mb-8">
+              <div className="flex items-center">
+                <div className={`flex items-center ${step >= 1 ? 'text-primary-600' : 'text-gray-400'}`}>
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${step >= 1 ? 'bg-primary-600 text-white' : 'bg-gray-200'}`}>
+                    {step > 1 ? <CheckIcon className="h-5 w-5" /> : '1'}
+                  </div>
+                  <span className="ml-2 text-sm font-medium">Seus Dados</span>
+                </div>
+                <div className={`flex-1 mx-4 h-0.5 ${step >= 2 ? 'bg-primary-600' : 'bg-gray-200'}`} />
+                <div className={`flex items-center ${step >= 2 ? 'text-primary-600' : 'text-gray-400'}`}>
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${step >= 2 ? 'bg-primary-600 text-white' : 'bg-gray-200'}`}>
+                    {step > 2 ? <CheckIcon className="h-5 w-5" /> : '2'}
+                  </div>
+                  <span className="ml-2 text-sm font-medium">Pagamento</span>
+                </div>
+                <div className={`flex-1 mx-4 h-0.5 ${step >= 3 ? 'bg-primary-600' : 'bg-gray-200'}`} />
+                <div className={`flex items-center ${step >= 3 ? 'text-primary-600' : 'text-gray-400'}`}>
+                  <div className={`w-8 h-8 rounded-full flex items-center justify-center ${step >= 3 ? 'bg-primary-600 text-white' : 'bg-gray-200'}`}>
+                    3
+                  </div>
+                  <span className="ml-2 text-sm font-medium">Confirmação</span>
+                </div>
+              </div>
+            </div>
+
+            <form onSubmit={handleSubmit} className="bg-white shadow-sm rounded-lg p-6">
+              {step === 1 && (
+                <div className="space-y-4">
+                  <h2 className="text-lg font-semibold text-gray-900 mb-4">Informações da Clínica</h2>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Nome completo *</label>
+                    <input
+                      type="text"
+                      value={formData.name}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Email *</label>
+                    <input
+                      type="email"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">CPF/CNPJ *</label>
+                    <input
+                      type="text"
+                      value={formData.cpfCnpj}
+                      onChange={(e) => setFormData({ ...formData, cpfCnpj: formatCPFCNPJ(e.target.value) })}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                      maxLength={18}
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Telefone</label>
+                    <input
+                      type="tel"
+                      value={formData.phone}
+                      onChange={(e) => setFormData({ ...formData, phone: formatPhone(e.target.value) })}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                      maxLength={15}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700">Nome da Clínica</label>
+                    <input
+                      type="text"
+                      value={formData.companyName}
+                      onChange={(e) => setFormData({ ...formData, companyName: e.target.value })}
+                      className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                    />
+                  </div>
+                </div>
+              )}
+
+              {step === 2 && (
+                <div className="space-y-4">
+                  <h2 className="text-lg font-semibold text-gray-900 mb-4">Forma de Pagamento</h2>
+
+                  {/* Billing Cycle */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Ciclo de Cobrança</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      {(['monthly', 'quarterly', 'semiannually', 'yearly'] as BillingCycle[]).map((cycle) => (
+                        <button
+                          key={cycle}
+                          type="button"
+                          onClick={() => setFormData({ ...formData, billingCycle: cycle })}
+                          className={`px-4 py-2 rounded-lg border text-sm font-medium transition-colors ${
+                            formData.billingCycle === cycle
+                              ? 'border-primary-600 bg-primary-50 text-primary-600'
+                              : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                          }`}
+                        >
+                          {cycle === 'monthly' && 'Mensal'}
+                          {cycle === 'quarterly' && 'Trimestral (5% desc)'}
+                          {cycle === 'semiannually' && 'Semestral (10% desc)'}
+                          {cycle === 'yearly' && 'Anual (20% desc)'}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Payment Method */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Método de Pagamento</label>
+                    <div className="space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, paymentMethod: 'CREDIT_CARD' })}
+                        className={`w-full px-4 py-3 rounded-lg border flex items-center justify-between ${
+                          formData.paymentMethod === 'CREDIT_CARD'
+                            ? 'border-primary-600 bg-primary-50'
+                            : 'border-gray-300 hover:bg-gray-50'
+                        }`}
+                      >
+                        <div className="flex items-center">
+                          <CreditCardIcon className="h-5 w-5 mr-3" />
+                          <span className="font-medium">Cartão de Crédito</span>
+                        </div>
+                        {formData.paymentMethod === 'CREDIT_CARD' && (
+                          <CheckIcon className="h-5 w-5 text-primary-600" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, paymentMethod: 'BOLETO' })}
+                        className={`w-full px-4 py-3 rounded-lg border flex items-center justify-between ${
+                          formData.paymentMethod === 'BOLETO'
+                            ? 'border-primary-600 bg-primary-50'
+                            : 'border-gray-300 hover:bg-gray-50'
+                        }`}
+                      >
+                        <div className="flex items-center">
+                          <DocumentTextIcon className="h-5 w-5 mr-3" />
+                          <span className="font-medium">Boleto Bancário</span>
+                        </div>
+                        {formData.paymentMethod === 'BOLETO' && (
+                          <CheckIcon className="h-5 w-5 text-primary-600" />
+                        )}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, paymentMethod: 'PIX' })}
+                        className={`w-full px-4 py-3 rounded-lg border flex items-center justify-between ${
+                          formData.paymentMethod === 'PIX'
+                            ? 'border-primary-600 bg-primary-50'
+                            : 'border-gray-300 hover:bg-gray-50'
+                        }`}
+                      >
+                        <div className="flex items-center">
+                          <QrCodeIcon className="h-5 w-5 mr-3" />
+                          <span className="font-medium">PIX</span>
+                        </div>
+                        {formData.paymentMethod === 'PIX' && (
+                          <CheckIcon className="h-5 w-5 text-primary-600" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Credit Card Fields */}
+                  {formData.paymentMethod === 'CREDIT_CARD' && (
+                    <div className="space-y-4 pt-4 border-t">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700">Número do Cartão</label>
+                        <input
+                          type="text"
+                          value={formData.cardNumber}
+                          onChange={(e) => setFormData({ ...formData, cardNumber: formatCardNumber(e.target.value) })}
+                          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                          placeholder="0000 0000 0000 0000"
+                          maxLength={19}
+                          required
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700">Nome no Cartão</label>
+                        <input
+                          type="text"
+                          value={formData.cardHolder}
+                          onChange={(e) => setFormData({ ...formData, cardHolder: e.target.value.toUpperCase() })}
+                          className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                          placeholder="JOÃO DA SILVA"
+                          required
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700">Mês</label>
+                          <select
+                            value={formData.expiryMonth}
+                            onChange={(e) => setFormData({ ...formData, expiryMonth: e.target.value })}
+                            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                            required
+                          >
+                            <option value="">MM</option>
+                            {[...Array(12)].map((_, i) => (
+                              <option key={i} value={String(i + 1).padStart(2, '0')}>
+                                {String(i + 1).padStart(2, '0')}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700">Ano</label>
+                          <select
+                            value={formData.expiryYear}
+                            onChange={(e) => setFormData({ ...formData, expiryYear: e.target.value })}
+                            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                            required
+                          >
+                            <option value="">AAAA</option>
+                            {[...Array(10)].map((_, i) => {
+                              const year = new Date().getFullYear() + i
+                              return (
+                                <option key={year} value={String(year)}>
+                                  {year}
+                                </option>
+                              )
+                            })}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700">CVV</label>
+                          <input
+                            type="text"
+                            value={formData.cvv}
+                            onChange={(e) => setFormData({ ...formData, cvv: e.target.value.replace(/\D/g, '') })}
+                            className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-primary-500 focus:ring-primary-500"
+                            placeholder="123"
+                            maxLength={4}
+                            required
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {step === 3 && (
+                <div className="space-y-4">
+                  <h2 className="text-lg font-semibold text-gray-900 mb-4">Confirmação do Pedido</h2>
+
+                  <div className="bg-gray-50 rounded-lg p-4 space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">Plano:</span>
+                      <span className="font-medium">{plan.displayName}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">Ciclo:</span>
+                      <span className="font-medium">
+                        {formData.billingCycle === 'monthly' && 'Mensal'}
+                        {formData.billingCycle === 'quarterly' && 'Trimestral'}
+                        {formData.billingCycle === 'semiannually' && 'Semestral'}
+                        {formData.billingCycle === 'yearly' && 'Anual'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-600">Forma de Pagamento:</span>
+                      <span className="font-medium">
+                        {formData.paymentMethod === 'CREDIT_CARD' && 'Cartão de Crédito'}
+                        {formData.paymentMethod === 'BOLETO' && 'Boleto Bancário'}
+                        {formData.paymentMethod === 'PIX' && 'PIX'}
+                      </span>
+                    </div>
+                    {pricing.discount > 0 && (
+                      <div className="flex justify-between text-sm text-green-600">
+                        <span>Desconto:</span>
+                        <span>-R$ {pricing.discount.toFixed(2)}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-lg font-semibold pt-2 border-t">
+                      <span>Total:</span>
+                      <span>R$ {pricing.finalPrice.toFixed(2)}</span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="flex items-start">
+                      <input
+                        type="checkbox"
+                        checked={formData.acceptTerms}
+                        onChange={(e) => setFormData({ ...formData, acceptTerms: e.target.checked })}
+                        className="mt-1 h-4 w-4 text-primary-600 focus:ring-primary-500 border-gray-300 rounded"
+                      />
+                      <span className="ml-2 text-sm text-gray-600">
+                        Eu aceito os <a href="#" className="text-primary-600 hover:underline">termos de uso</a> e a{' '}
+                        <a href="#" className="text-primary-600 hover:underline">política de privacidade</a>
+                      </span>
+                    </label>
+                  </div>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="mt-6 flex justify-between">
+                {step > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => setStep(step - 1)}
+                    className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900"
+                  >
+                    Voltar
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="ml-auto px-6 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {submitting ? (
+                    'Processando...'
+                  ) : step === 3 ? (
+                    'Confirmar Assinatura'
+                  ) : (
+                    'Continuar'
+                  )}
+                </button>
+              </div>
+            </form>
+          </div>
+
+          {/* Order Summary Sidebar */}
+          <div className="lg:col-span-1">
+            <div className="bg-white shadow-sm rounded-lg p-6 sticky top-4">
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">Resumo do Pedido</h3>
+
+              <div className="space-y-4">
+                <div>
+                  <h4 className="font-medium text-gray-900">{plan.displayName}</h4>
+                  <p className="text-sm text-gray-600 mt-1">{plan.description}</p>
+                </div>
+
+                <div className="space-y-2 pt-4 border-t">
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-600">Valor mensal:</span>
+                    <span>R$ {plan.monthlyPrice.toFixed(2)}</span>
+                  </div>
+                  {pricing.discount > 0 && (
+                    <div className="flex justify-between text-sm text-green-600">
+                      <span>Desconto:</span>
+                      <span>-R$ {pricing.discount.toFixed(2)}</span>
+                    </div>
+                  )}
+                </div>
+
+                <div className="pt-4 border-t">
+                  <div className="flex justify-between text-lg font-semibold">
+                    <span>Total:</span>
+                    <span>R$ {pricing.finalPrice.toFixed(2)}</span>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1">
+                    {formData.billingCycle === 'monthly' && 'Cobrança mensal'}
+                    {formData.billingCycle === 'quarterly' && 'Cobrança trimestral'}
+                    {formData.billingCycle === 'semiannually' && 'Cobrança semestral'}
+                    {formData.billingCycle === 'yearly' && 'Cobrança anual'}
+                  </p>
+                </div>
+
+                <div className="pt-4 border-t space-y-2">
+                  <div className="flex items-center text-sm text-gray-600">
+                    <CheckIcon className="h-5 w-5 text-green-500 mr-2" />
+                    Garantia de 14 dias
+                  </div>
+                  <div className="flex items-center text-sm text-gray-600">
+                    <CheckIcon className="h-5 w-5 text-green-500 mr-2" />
+                    Pagamento seguro
+                  </div>
+                  <div className="flex items-center text-sm text-gray-600">
+                    <CheckIcon className="h-5 w-5 text-green-500 mr-2" />
+                    Suporte especializado
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default CheckoutPage

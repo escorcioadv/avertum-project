@@ -1,0 +1,680 @@
+{
+  "info": {
+    "_postman_id": "juridico-saas-api",
+    "name": "SaaS Jurídico Preventivo API",
+    "description": "Coleção completa da API do sistema SaaS de gestão jurídica preventiva para clínicas odontológicas.\n\n## Como usar:\n\n1. Configure as variáveis de ambiente:\n   - `baseUrl`: URL base da API (ex: http://localhost:3001)\n   - `accessToken`: Token JWT de acesso\n   - `refreshToken`: Token de renovação\n   - `tenantId`: ID da clínica\n\n2. Execute primeiro o login para obter os tokens\n3. Os tokens serão automaticamente salvos nas variáveis\n4. Execute os demais endpoints conforme necessário\n\n## Ambientes sugeridos:\n\n### Desenvolvimento Local\n- `baseUrl`: http://localhost:3001\n\n### Produção\n- `baseUrl`: https://api.juridico.escorcio.com.br",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const response = pm.response.json();",
+                  "    console.log('User registered successfully:', response.user.email);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"{{userEmail}}\",\n    \"password\": \"{{userPassword}}\",\n    \"name\": \"{{userName}}\",\n    \"phone\": \"+55 11 99999-9999\",\n    \"tenantId\": \"{{tenantId}}\",\n    \"role\": \"ADMIN\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            },
+            "description": "Registra um novo usuário na clínica"
+          }
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const response = pm.response.json();",
+                  "    ",
+                  "    // Salva os tokens nas variáveis de ambiente",
+                  "    pm.environment.set('accessToken', response.tokens.accessToken);",
+                  "    pm.environment.set('refreshToken', response.tokens.refreshToken);",
+                  "    ",
+                  "    // Salva dados do usuário",
+                  "    pm.environment.set('userId', response.user.id);",
+                  "    pm.environment.set('userRole', response.user.role);",
+                  "    pm.environment.set('tenantId', response.user.tenantId);",
+                  "    ",
+                  "    console.log('Login successful for:', response.user.email);",
+                  "    console.log('Access token saved to environment');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"{{userEmail}}\",\n    \"password\": \"{{userPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Autentica usuário e retorna tokens JWT"
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const response = pm.response.json();",
+                  "    ",
+                  "    // Atualiza os tokens",
+                  "    pm.environment.set('accessToken', response.tokens.accessToken);",
+                  "    pm.environment.set('refreshToken', response.tokens.refreshToken);",
+                  "    ",
+                  "    console.log('Tokens refreshed successfully');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/refresh",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "refresh"]
+            },
+            "description": "Renova tokens usando refresh token"
+          }
+        },
+        {
+          "name": "Forgot Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\": \"{{userEmail}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/forgot-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "forgot-password"]
+            },
+            "description": "Solicita recuperação de senha por email"
+          }
+        },
+        {
+          "name": "Reset Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"token\": \"{{resetToken}}\",\n    \"newPassword\": \"{{newPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/reset-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "reset-password"]
+            },
+            "description": "Redefine senha usando token de recuperação"
+          }
+        },
+        {
+          "name": "Change Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"currentPassword\": \"{{userPassword}}\",\n    \"newPassword\": \"{{newPassword}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/change-password",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "change-password"]
+            },
+            "description": "Altera senha do usuário autenticado"
+          }
+        },
+        {
+          "name": "Get User Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "me"]
+            },
+            "description": "Obtém dados do usuário autenticado"
+          }
+        },
+        {
+          "name": "Update User Profile",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"{{userName}}\",\n    \"phone\": \"+55 11 99999-9999\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "me"]
+            },
+            "description": "Atualiza dados do usuário autenticado"
+          }
+        },
+        {
+          "name": "Verify Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/verify-token",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "verify-token"]
+            },
+            "description": "Verifica se o token JWT está válido"
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"refreshToken\": \"{{refreshToken}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/logout",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "logout"]
+            },
+            "description": "Faz logout e invalida tokens"
+          }
+        }
+      ],
+      "description": "Endpoints de autenticação e gerenciamento de usuários"
+    },
+    {
+      "name": "Tenants",
+      "item": [
+        {
+          "name": "List Tenants",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants?page=1&limit=20&search=&status=&plan=",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tenants"],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "limit",
+                  "value": "20"
+                },
+                {
+                  "key": "search",
+                  "value": ""
+                },
+                {
+                  "key": "status",
+                  "value": ""
+                },
+                {
+                  "key": "plan",
+                  "value": ""
+                }
+              ]
+            },
+            "description": "Lista todas as clínicas (apenas super admin)"
+          }
+        },
+        {
+          "name": "Create Tenant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Clínica Odontológica Exemplo\",\n    \"cnpj\": \"12345678000195\",\n    \"email\": \"contato@clinica.com.br\",\n    \"phone\": \"+55 11 3333-4444\",\n    \"address\": \"Av. Paulista, 1000 - São Paulo, SP\",\n    \"plan\": \"standard\",\n    \"status\": \"ACTIVE\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tenants"]
+            },
+            "description": "Cria uma nova clínica (apenas super admin)"
+          }
+        },
+        {
+          "name": "Get Tenant Details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants/{{tenantId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tenants", "{{tenantId}}"]
+            },
+            "description": "Obtém detalhes de uma clínica específica"
+          }
+        },
+        {
+          "name": "Update Tenant",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Clínica Odontológica Atualizada\",\n    \"email\": \"novo-contato@clinica.com.br\",\n    \"phone\": \"+55 11 4444-5555\",\n    \"address\": \"Nova Rua, 500 - São Paulo, SP\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants/{{tenantId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tenants", "{{tenantId}}"]
+            },
+            "description": "Atualiza dados de uma clínica"
+          }
+        },
+        {
+          "name": "Delete Tenant",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants/{{tenantId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tenants", "{{tenantId}}"]
+            },
+            "description": "Remove uma clínica (apenas super admin)"
+          }
+        },
+        {
+          "name": "Get Current Tenant",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tenants", "me"]
+            },
+            "description": "Obtém dados da clínica do usuário autenticado"
+          }
+        },
+        {
+          "name": "Update Current Tenant",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"name\": \"Minha Clínica Atualizada\",\n    \"email\": \"meu-contato@clinica.com.br\",\n    \"phone\": \"+55 11 5555-6666\",\n    \"address\": \"Minha Nova Rua, 200 - São Paulo, SP\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tenants", "me"]
+            },
+            "description": "Atualiza dados da clínica do usuário (apenas admin da clínica)"
+          }
+        },
+        {
+          "name": "Get Current Tenant Usage",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants/me/usage",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tenants", "me", "usage"]
+            },
+            "description": "Obtém estatísticas de uso da clínica do usuário"
+          }
+        },
+        {
+          "name": "Get Tenant Usage",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants/{{tenantId}}/usage",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tenants", "{{tenantId}}", "usage"]
+            },
+            "description": "Obtém estatísticas de uso de uma clínica específica"
+          }
+        },
+        {
+          "name": "Change Tenant Plan",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"plan\": \"premium\",\n    \"customLimits\": {\n        \"users\": 20,\n        \"complaints\": 1000,\n        \"documents\": 200,\n        \"npsSurveys\": 100,\n        \"storageMB\": 2048,\n        \"apiCallsMonth\": 20000\n    }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants/{{tenantId}}/plan",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tenants", "{{tenantId}}", "plan"]
+            },
+            "description": "Altera o plano de uma clínica"
+          }
+        },
+        {
+          "name": "Suspend Tenant",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"reason\": \"Não pagamento\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants/{{tenantId}}/suspend",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tenants", "{{tenantId}}", "suspend"]
+            },
+            "description": "Suspende uma clínica"
+          }
+        },
+        {
+          "name": "Activate Tenant",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/tenants/{{tenantId}}/activate",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "tenants", "{{tenantId}}", "activate"]
+            },
+            "description": "Ativa uma clínica suspensa"
+          }
+        }
+      ],
+      "description": "Endpoints de gerenciamento de clínicas (tenants)"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Script que roda antes de cada request",
+          "",
+          "// Se o token expirou, tenta renovar automaticamente",
+          "const accessToken = pm.environment.get('accessToken');",
+          "const refreshToken = pm.environment.get('refreshToken');",
+          "",
+          "if (accessToken && refreshToken) {",
+          "    // Decodifica o JWT para verificar se está expirado",
+          "    try {",
+          "        const payload = JSON.parse(atob(accessToken.split('.')[1]));",
+          "        const now = Math.floor(Date.now() / 1000);",
+          "        ",
+          "        // Se o token expira em menos de 5 minutos, renova",
+          "        if (payload.exp && payload.exp - now < 300) {",
+          "            console.log('Token expiring soon, will need refresh...');",
+          "            pm.environment.set('needsRefresh', 'true');",
+          "        }",
+          "    } catch (e) {",
+          "        console.log('Could not decode token:', e.message);",
+          "    }",
+          "}"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Script que roda após cada response",
+          "",
+          "// Log da resposta para debug",
+          "console.log('Response Status:', pm.response.code);",
+          "console.log('Response Time:', pm.response.responseTime + 'ms');",
+          "",
+          "// Se recebeu erro 401, limpa os tokens",
+          "if (pm.response.code === 401) {",
+          "    console.log('Unauthorized - clearing tokens');",
+          "    pm.environment.unset('accessToken');",
+          "    pm.environment.unset('refreshToken');",
+          "}",
+          "",
+          "// Se response tem erro, mostra detalhes",
+          "if (pm.response.code >= 400) {",
+          "    try {",
+          "        const error = pm.response.json();",
+          "        if (error.error) {",
+          "            console.log('API Error:', error.error.message);",
+          "            if (error.error.code) {",
+          "                console.log('Error Code:', error.error.code);",
+          "            }",
+          "        }",
+          "    } catch (e) {",
+          "        console.log('Error parsing error response:', e.message);",
+          "    }",
+          "}"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3001",
+      "type": "string"
+    },
+    {
+      "key": "userEmail",
+      "value": "admin@clinica.com.br",
+      "type": "string"
+    },
+    {
+      "key": "userPassword",
+      "value": "SenhaSegura123!",
+      "type": "string"
+    },
+    {
+      "key": "userName",
+      "value": "Admin da Clínica",
+      "type": "string"
+    },
+    {
+      "key": "newPassword",
+      "value": "NovaSenhaSegura123!",
+      "type": "string"
+    },
+    {
+      "key": "resetToken",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

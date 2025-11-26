@@ -1,0 +1,992 @@
+openapi: 3.0.3
+info:
+  title: SaaS Jurídico Preventivo API
+  description: |
+    API completa para o sistema SaaS de gestão jurídica preventiva para clínicas odontológicas.
+
+    ## Visão Geral
+
+    Sistema multi-tenant que oferece funcionalidades para:
+    - 🔑 Gestão de reclamações
+    - 📄 Documentos jurídicos
+    - 📊 Pesquisas NPS
+    - 🎓 Treinamentos educacionais
+    - ⚙️ Administração de clínicas
+
+    ## Autenticação
+
+    A API utiliza JWT Bearer tokens para autenticação. Inclua o token no header:
+    ```
+    Authorization: Bearer <seu-jwt-token>
+    ```
+
+    ## Multi-tenant
+
+    O sistema opera em modelo multi-tenant, onde cada clínica odontológica é um tenant isolado.
+    O `tenantId` é automaticamente extraído do token JWT para garantir isolamento dos dados.
+
+    ## Rate Limiting
+
+    - Login: 10 tentativas por 15 minutos
+    - Registro: 5 tentativas por 15 minutos
+    - Refresh token: 20 tentativas por 15 minutos
+    - Forgot password: 3 tentativas por 15 minutos
+    - Reset password: 5 tentativas por 15 minutos
+
+  version: 1.0.0
+  contact:
+    name: Escórcio Advogados
+    email: contato@escorcio.com.br
+    url: https://escorcio.com.br
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:3001
+    description: Desenvolvimento local
+  - url: https://api.juridico.escorcio.com.br
+    description: Produção
+
+paths:
+  # ================================
+  # AUTHENTICATION ENDPOINTS
+  # ================================
+  /api/auth/register:
+    post:
+      tags:
+        - Authentication
+      summary: Registrar novo usuário
+      description: Cria uma nova conta de usuário em uma clínica existente
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Usuário criado com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegisterResponse'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Email já cadastrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit excedido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: Fazer login
+      description: Autentica usuário e retorna tokens JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login realizado com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Credenciais inválidas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit excedido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/refresh:
+    post:
+      tags:
+        - Authentication
+      summary: Renovar token
+      description: Gera novos tokens usando refresh token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: Tokens renovados com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '401':
+          description: Refresh token inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit excedido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/forgot-password:
+    post:
+      tags:
+        - Authentication
+      summary: Solicitar recuperação de senha
+      description: Envia email com link para reset de senha
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotPasswordRequest'
+      responses:
+        '200':
+          description: Email de recuperação enviado (sempre retorna sucesso por segurança)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "If this email exists, you will receive password reset instructions"
+        '429':
+          description: Rate limit excedido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/reset-password:
+    post:
+      tags:
+        - Authentication
+      summary: Redefinir senha
+      description: Redefine senha usando token de recuperação
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '200':
+          description: Senha redefinida com sucesso
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Password reset successfully"
+        '400':
+          description: Token inválido ou expirado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Rate limit excedido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/logout:
+    post:
+      tags:
+        - Authentication
+      summary: Fazer logout
+      description: Invalida tokens de acesso e refresh
+      security:
+        - BearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                refreshToken:
+                  type: string
+                  description: Refresh token para invalidar
+      responses:
+        '200':
+          description: Logout realizado com sucesso
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Logged out successfully"
+
+  /api/auth/change-password:
+    post:
+      tags:
+        - Authentication
+      summary: Alterar senha
+      description: Altera senha do usuário autenticado
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '200':
+          description: Senha alterada com sucesso
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: "Password changed successfully"
+        '400':
+          description: Senha atual incorreta
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Token inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/me:
+    get:
+      tags:
+        - Authentication
+      summary: Obter perfil do usuário
+      description: Retorna dados do usuário autenticado
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Dados do usuário
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+        '401':
+          description: Token inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    patch:
+      tags:
+        - Authentication
+      summary: Atualizar perfil do usuário
+      description: Atualiza dados do perfil do usuário autenticado
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+                  example: "João Silva"
+                phone:
+                  type: string
+                  example: "+55 11 99999-9999"
+      responses:
+        '200':
+          description: Perfil atualizado com sucesso
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+                  message:
+                    type: string
+                    example: "Profile updated successfully"
+        '401':
+          description: Token inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/auth/verify-token:
+    post:
+      tags:
+        - Authentication
+      summary: Verificar token
+      description: Valida se o token JWT está válido
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Token válido
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                    example: true
+                  user:
+                    $ref: '#/components/schemas/User'
+        '401':
+          description: Token inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  # ================================
+  # TENANT MANAGEMENT ENDPOINTS
+  # ================================
+  /api/tenants:
+    get:
+      tags:
+        - Tenants
+      summary: Listar clínicas
+      description: Lista todas as clínicas (apenas super admin)
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: Página (padrão 1)
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          description: Itens por página (padrão 20, máx 100)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: search
+          in: query
+          description: Buscar por nome, email ou CNPJ
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          description: Filtrar por status
+          schema:
+            type: string
+            enum: [ACTIVE, SUSPENDED, CANCELLED]
+        - name: plan
+          in: query
+          description: Filtrar por plano
+          schema:
+            type: string
+            enum: [basic, standard, premium, enterprise]
+      responses:
+        '200':
+          description: Lista de clínicas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tenants:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Tenant'
+                  pagination:
+                    $ref: '#/components/schemas/Pagination'
+        '401':
+          description: Token inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permissão negada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    post:
+      tags:
+        - Tenants
+      summary: Criar nova clínica
+      description: Cria uma nova clínica (apenas super admin)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTenantRequest'
+      responses:
+        '201':
+          description: Clínica criada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Token inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permissão negada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/tenants/me:
+    get:
+      tags:
+        - Tenants
+      summary: Obter dados da clínica atual
+      description: Retorna dados da clínica do usuário autenticado
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Dados da clínica
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '401':
+          description: Token inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    put:
+      tags:
+        - Tenants
+      summary: Atualizar clínica atual
+      description: Atualiza dados da clínica do usuário autenticado (apenas admin da clínica)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTenantRequest'
+      responses:
+        '200':
+          description: Clínica atualizada com sucesso
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '400':
+          description: Dados inválidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Token inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Permissão negada
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/tenants/me/usage:
+    get:
+      tags:
+        - Tenants
+      summary: Obter uso da clínica atual
+      description: Retorna estatísticas de uso da clínica do usuário autenticado
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Estatísticas de uso
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tenantId:
+                    type: string
+                  usage:
+                    $ref: '#/components/schemas/TenantUsage'
+        '401':
+          description: Token inválido
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    # ================================
+    # AUTHENTICATION SCHEMAS
+    # ================================
+    RegisterRequest:
+      type: object
+      required:
+        - email
+        - password
+        - name
+        - tenantId
+      properties:
+        email:
+          type: string
+          format: email
+          example: "usuario@clinica.com.br"
+        password:
+          type: string
+          minLength: 8
+          example: "MinhaSenh@123"
+        name:
+          type: string
+          minLength: 2
+          example: "João Silva"
+        phone:
+          type: string
+          example: "+55 11 99999-9999"
+        tenantId:
+          type: string
+          example: "tenant_123"
+        role:
+          type: string
+          enum: [ADMIN, EQUIPE]
+          default: EQUIPE
+          example: "ADMIN"
+
+    RegisterResponse:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        message:
+          type: string
+          example: "User registered successfully"
+
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: "usuario@clinica.com.br"
+        password:
+          type: string
+          example: "MinhaSenh@123"
+
+    LoginResponse:
+      type: object
+      properties:
+        tokens:
+          type: object
+          properties:
+            accessToken:
+              type: string
+              example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+            refreshToken:
+              type: string
+              example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+            expiresIn:
+              type: integer
+              example: 3600
+        user:
+          $ref: '#/components/schemas/User'
+
+    RefreshTokenRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+
+    ForgotPasswordRequest:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+          example: "usuario@clinica.com.br"
+
+    ResetPasswordRequest:
+      type: object
+      required:
+        - token
+        - newPassword
+      properties:
+        token:
+          type: string
+          example: "reset_token_123"
+        newPassword:
+          type: string
+          minLength: 8
+          example: "NovaSenha@123"
+
+    ChangePasswordRequest:
+      type: object
+      required:
+        - currentPassword
+        - newPassword
+      properties:
+        currentPassword:
+          type: string
+          example: "SenhaAtual@123"
+        newPassword:
+          type: string
+          minLength: 8
+          example: "NovaSenha@123"
+
+    # ================================
+    # USER SCHEMAS
+    # ================================
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "user_123"
+        email:
+          type: string
+          format: email
+          example: "usuario@clinica.com.br"
+        name:
+          type: string
+          example: "João Silva"
+        phone:
+          type: string
+          nullable: true
+          example: "+55 11 99999-9999"
+        role:
+          type: string
+          enum: [ADMIN, EQUIPE]
+          example: "ADMIN"
+        status:
+          type: string
+          enum: [ACTIVE, SUSPENDED]
+          example: "ACTIVE"
+        tenantId:
+          type: string
+          example: "tenant_123"
+        lastLoginAt:
+          type: string
+          format: date-time
+          nullable: true
+          example: "2024-01-15T10:30:00Z"
+        createdAt:
+          type: string
+          format: date-time
+          example: "2024-01-01T00:00:00Z"
+
+    # ================================
+    # TENANT SCHEMAS
+    # ================================
+    CreateTenantRequest:
+      type: object
+      required:
+        - name
+        - email
+        - plan
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: "Clínica Odontológica São Paulo"
+        cnpj:
+          type: string
+          pattern: '^[0-9]{14}$'
+          example: "12345678000195"
+        email:
+          type: string
+          format: email
+          example: "contato@clinica.com.br"
+        phone:
+          type: string
+          maxLength: 20
+          example: "+55 11 3333-4444"
+        address:
+          type: string
+          maxLength: 500
+          example: "Av. Paulista, 1000 - São Paulo, SP"
+        plan:
+          type: string
+          enum: [basic, standard, premium, enterprise]
+          example: "standard"
+        status:
+          type: string
+          enum: [ACTIVE, SUSPENDED, CANCELLED]
+          default: ACTIVE
+          example: "ACTIVE"
+
+    UpdateTenantRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+          example: "Clínica Odontológica São Paulo"
+        cnpj:
+          type: string
+          pattern: '^[0-9]{14}$'
+          example: "12345678000195"
+        email:
+          type: string
+          format: email
+          example: "contato@clinica.com.br"
+        phone:
+          type: string
+          maxLength: 20
+          example: "+55 11 3333-4444"
+        address:
+          type: string
+          maxLength: 500
+          example: "Av. Paulista, 1000 - São Paulo, SP"
+
+    Tenant:
+      type: object
+      properties:
+        id:
+          type: string
+          example: "tenant_123"
+        name:
+          type: string
+          example: "Clínica Odontológica São Paulo"
+        cnpj:
+          type: string
+          nullable: true
+          example: "12345678000195"
+        email:
+          type: string
+          format: email
+          example: "contato@clinica.com.br"
+        phone:
+          type: string
+          nullable: true
+          example: "+55 11 3333-4444"
+        address:
+          type: string
+          nullable: true
+          example: "Av. Paulista, 1000 - São Paulo, SP"
+        plan:
+          type: string
+          enum: [basic, standard, premium, enterprise]
+          example: "standard"
+        status:
+          type: string
+          enum: [ACTIVE, SUSPENDED, CANCELLED]
+          example: "ACTIVE"
+        createdAt:
+          type: string
+          format: date-time
+          example: "2024-01-01T00:00:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          example: "2024-01-15T10:30:00Z"
+
+    TenantUsage:
+      type: object
+      properties:
+        limits:
+          type: object
+          properties:
+            users:
+              type: integer
+              example: 10
+            complaints:
+              type: integer
+              example: 500
+            documents:
+              type: integer
+              example: 100
+            npsSurveys:
+              type: integer
+              example: 50
+            storageMB:
+              type: integer
+              example: 1024
+            apiCallsMonth:
+              type: integer
+              example: 10000
+        current:
+          type: object
+          properties:
+            users:
+              type: integer
+              example: 3
+            complaints:
+              type: integer
+              example: 25
+            documents:
+              type: integer
+              example: 5
+            npsSurveys:
+              type: integer
+              example: 2
+            storageMB:
+              type: integer
+              example: 150
+            apiCallsMonth:
+              type: integer
+              example: 1250
+        percentage:
+          type: object
+          properties:
+            users:
+              type: number
+              format: float
+              example: 30.0
+            complaints:
+              type: number
+              format: float
+              example: 5.0
+            documents:
+              type: number
+              format: float
+              example: 5.0
+            npsSurveys:
+              type: number
+              format: float
+              example: 4.0
+            storageMB:
+              type: number
+              format: float
+              example: 14.6
+            apiCallsMonth:
+              type: number
+              format: float
+              example: 12.5
+
+    # ================================
+    # COMMON SCHEMAS
+    # ================================
+    Error:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+              example: "VALIDATION_ERROR"
+            message:
+              type: string
+              example: "Email is required"
+
+    Pagination:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 20
+        total:
+          type: integer
+          example: 150
+        pages:
+          type: integer
+          example: 8
+        hasNext:
+          type: boolean
+          example: true
+        hasPrev:
+          type: boolean
+          example: false
+
+tags:
+  - name: Authentication
+    description: Endpoints de autenticação e gerenciamento de usuários
+  - name: Tenants
+    description: Endpoints de gerenciamento de clínicas (tenants)
+  - name: Complaints
+    description: Endpoints de gestão de reclamações
+  - name: Documents
+    description: Endpoints de gestão de documentos jurídicos
+  - name: NPS
+    description: Endpoints de pesquisas de satisfação
+  - name: Education
+    description: Endpoints de treinamentos educacionais

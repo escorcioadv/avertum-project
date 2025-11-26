@@ -1,0 +1,59 @@
+erDiagram
+    Tenant ||--o{ Complaint : "has (multi-tenant isolation)"
+    User ||--o{ Complaint : "assigned to"
+
+    Tenant {
+        string id PK "CUID"
+        string name "Clinic name"
+        string email
+        enum status "TRIAL/ACTIVE/SUSPENDED"
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    Complaint {
+        string id PK "CUID"
+        string tenantId FK "Tenant isolation"
+        string protocol "R-YYYY-NNNNNN"
+        string patientName
+        string patientEmail
+        string patientPhone
+        enum type "ATENDIMENTO/FINANCEIRO/TRATAMENTO/etc"
+        enum priority "BAIXA/MEDIA/ALTA/URGENTE"
+        enum status "ABERTA/EM_ANALISE/RESOLVIDA/ENCERRADA"
+        datetime slaDeadline
+        boolean slaViolated
+        string assigneeId FK "Optional"
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    User {
+        string id PK "CUID"
+        string tenantId FK
+        string email UK
+        string name
+        enum role "SUPER_ADMIN/ADMIN/EQUIPE"
+        datetime createdAt
+    }
+
+    %% ANNOTATIONS
+
+    %% BEFORE FIX (INCORRECT):
+    %% Complaint: protocol UNIQUE (global)
+    %% - Tenant A: R-2025-000001 ✓
+    %% - Tenant B: R-2025-000001 ✗ ERROR (duplicate)
+
+    %% AFTER FIX (CORRECT):
+    %% Complaint: UNIQUE (tenantId, protocol)
+    %% - Tenant A: R-2025-000001 ✓
+    %% - Tenant B: R-2025-000001 ✓ (different tenant)
+
+    %% INDEXES:
+    %% - complaints_pkey: PRIMARY KEY (id)
+    %% - complaints_tenantId_protocol_key: UNIQUE (tenantId, protocol) ← FIX
+    %% - complaints_tenantId_idx: INDEX (tenantId)
+
+    %% SQL GENERATED:
+    %% ALTER TABLE complaints DROP CONSTRAINT complaints_protocol_key;
+    %% ALTER TABLE complaints ADD CONSTRAINT complaints_tenantId_protocol_key UNIQUE (tenantId, protocol);

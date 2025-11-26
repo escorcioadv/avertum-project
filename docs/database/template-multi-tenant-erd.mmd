@@ -1,0 +1,48 @@
+```mermaid
+erDiagram
+    Tenant ||--o{ TemplateAccess : "has access to"
+    DocumentTemplate ||--o{ TemplateAccess : "granted to"
+    DocumentTemplate ||--o{ DocumentLink : "generates"
+
+    Tenant {
+        uuid id PK
+        string name
+        string cnpj
+        string email
+        datetime createdAt
+    }
+
+    DocumentTemplate {
+        uuid id PK
+        string tenantId "DEPRECATED - for migration only"
+        string name
+        string description
+        string category
+        string version
+        json fields
+        text content "HTML template with {{fields}}"
+        string pdfUrl "Optional - PDF-based templates"
+        boolean isActive
+        datetime createdAt
+        datetime updatedAt
+    }
+
+    TemplateAccess {
+        uuid id PK
+        uuid templateId FK
+        uuid tenantId FK
+        datetime grantedAt
+        uuid grantedBy "User who granted access"
+    }
+
+    DocumentLink {
+        uuid id PK
+        uuid tenantId FK
+        uuid templateId FK
+        string token
+        datetime expiresAt
+        int maxUses
+        int usedCount
+        datetime createdAt
+    }
+```

@@ -1,0 +1,770 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer utilities {
+  /* Custom scrollbar for horizontal table scroll */
+  .scrollbar-thin::-webkit-scrollbar {
+    height: 16px;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb {
+    @apply bg-gray-300 dark:bg-gray-600 rounded-full;
+  }
+
+  .scrollbar-thin::-webkit-scrollbar-thumb:hover {
+    @apply bg-gray-400 dark:bg-gray-500;
+  }
+
+  /* Firefox */
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(209 213 219) transparent;
+  }
+
+  .dark .scrollbar-thin {
+    scrollbar-color: rgb(75 85 99) transparent;
+  }
+
+  /* Kanban Column Scrollbar - Ultra Moderna (6px) */
+  .scroll-area::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .scroll-area::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scroll-area::-webkit-scrollbar-thumb {
+    background: rgba(156, 163, 175, 0.3);
+    border-radius: 3px;
+  }
+
+  .scroll-area::-webkit-scrollbar-thumb:hover {
+    background: rgba(156, 163, 175, 0.5);
+  }
+
+  .dark .scroll-area::-webkit-scrollbar-thumb {
+    background: rgba(156, 163, 175, 0.3);
+  }
+
+  .dark .scroll-area::-webkit-scrollbar-thumb:hover {
+    background: rgba(156, 163, 175, 0.5);
+  }
+
+  /* Kanban Drag & Drop - Clean minimal animations */
+}
+
+/* Drag & Drop Cursor Feedback */
+.dnd-dragging,
+.dnd-dragging *:not(button):not(a):not([data-no-dnd]) {
+  cursor: grabbing !important;
+}
+
+.dnd-draggable {
+  cursor: grab;
+}
+
+.dnd-draggable:active {
+  cursor: grabbing;
+}
+
+/* Prevent cursor change on interactive elements during drag */
+button[data-no-dnd],
+a[data-no-dnd],
+[data-no-dnd] {
+  cursor: pointer !important;
+}
+
+/* Fast transitions for smoother drag feel */
+.transition-drag {
+  transition: all 200ms ease-out;
+}
+
+/* Tiptap Editor Styles */
+.ProseMirror {
+  outline: none;
+}
+
+.ProseMirror p.is-editor-empty:first-child::before {
+  color: #9ca3af;
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+
+.dark .ProseMirror p.is-editor-empty:first-child::before {
+  color: #6b7280;
+}
+
+.ProseMirror h1 {
+  font-size: 2em;
+  font-weight: bold;
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+}
+
+.ProseMirror h2 {
+  font-size: 1.5em;
+  font-weight: bold;
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+}
+
+.ProseMirror h3 {
+  font-size: 1.25em;
+  font-weight: bold;
+  margin-top: 0.5em;
+  margin-bottom: 0.5em;
+}
+
+.ProseMirror ul,
+.ProseMirror ol {
+  padding-left: 1.5rem;
+  margin: 0.5rem 0;
+}
+
+.ProseMirror ul {
+  list-style-type: disc;
+}
+
+.ProseMirror ol {
+  list-style-type: decimal;
+}
+
+.ProseMirror li {
+  margin: 0.25rem 0;
+}
+
+.ProseMirror blockquote {
+  border-left: 3px solid #d1d5db;
+  padding-left: 1rem;
+  margin: 1rem 0;
+  font-style: italic;
+}
+
+.dark .ProseMirror blockquote {
+  border-left-color: #4b5563;
+}
+
+.ProseMirror pre {
+  background: #f3f4f6;
+  border-radius: 0.5rem;
+  color: #1f2937;
+  font-family: 'JetBrainsMono', monospace;
+  padding: 0.75rem 1rem;
+  margin: 0.5rem 0;
+}
+
+.dark .ProseMirror pre {
+  background: #374151;
+  color: #f9fafb;
+}
+
+.ProseMirror code {
+  background-color: #f3f4f6;
+  border-radius: 0.25rem;
+  color: #1f2937;
+  font-size: 0.9em;
+  padding: 0.2em 0.4em;
+}
+
+.dark .ProseMirror code {
+  background-color: #374151;
+  color: #f9fafb;
+}
+
+.ProseMirror hr {
+  border: none;
+  border-top: 2px solid #d1d5db;
+  margin: 2rem 0;
+}
+
+.dark .ProseMirror hr {
+  border-top-color: #4b5563;
+}
+
+.ProseMirror mark {
+  background-color: #fef08a;
+  padding: 0.1em 0.2em;
+  border-radius: 0.25rem;
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+    --color-primary: 59 130 246;
+    --color-primary-foreground: 255 255 255;
+    --color-secondary: 107 114 128;
+    --color-accent: 16 185 129;
+  }
+
+  [data-theme="dark"] {
+    --color-primary: 99 102 241;
+    --color-primary-foreground: 255 255 255;
+    --color-secondary: 156 163 175;
+    --color-accent: 52 211 153;
+  }
+
+  * {
+    border-color: hsl(var(--border-color, 214 32% 91%));
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    font-feature-settings: 'kern' 1, 'liga' 1, 'calt' 1;
+    @apply bg-white dark:bg-zinc-950 text-gray-900 dark:text-gray-100;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+@layer components {
+  /* Glass morphism effect */
+  .glassmorphism {
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .dark .glassmorphism {
+    background: rgba(15, 15, 15, 0.8);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  /* Button components */
+  .btn {
+    @apply inline-flex items-center justify-center rounded-md text-sm font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply btn bg-primary-600 text-white hover:bg-primary-700 px-4 py-2 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5;
+  }
+
+  .btn-secondary {
+    @apply btn bg-gray-200 dark:bg-gray-800 text-gray-900 dark:text-gray-100 hover:bg-gray-300 dark:hover:bg-gray-700 px-4 py-2;
+  }
+
+  .btn-gradient {
+    @apply btn bg-gradient-to-r from-primary-500 to-accent-500 text-white px-6 py-3 shadow-lg hover:shadow-xl transform hover:-translate-y-0.5;
+  }
+
+  /* Input components */
+  .input {
+    @apply flex h-10 w-full rounded-md border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm placeholder:text-gray-500 dark:placeholder:text-gray-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  /* Force light backgrounds for inputs in light mode */
+  :not(.dark) input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  :not(.dark) textarea,
+  :not(.dark) select {
+    background-color: white !important;
+    color: #111827 !important;
+  }
+
+  .dark input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .dark textarea,
+  .dark select {
+    background-color: #374151 !important;
+    color: white !important;
+  }
+
+  /* Prevent autofill background color (light mode) - Extra aggressive for mobile */
+  :not(.dark) input:-webkit-autofill,
+  :not(.dark) input:-webkit-autofill:hover,
+  :not(.dark) input:-webkit-autofill:focus,
+  :not(.dark) input:-webkit-autofill:active,
+  :not(.dark) input:-internal-autofill-selected {
+    -webkit-box-shadow: 0 0 0 1000px white inset !important;
+    -webkit-text-fill-color: #111827 !important;
+    background-color: white !important;
+    background-image: none !important;
+    transition: background-color 5000s ease-in-out 0s;
+  }
+
+  /* Prevent autofill background color (dark mode) - Extra aggressive for mobile */
+  .dark input:-webkit-autofill,
+  .dark input:-webkit-autofill:hover,
+  .dark input:-webkit-autofill:focus,
+  .dark input:-webkit-autofill:active,
+  .dark input:-internal-autofill-selected {
+    -webkit-box-shadow: 0 0 0 1000px #374151 inset !important;
+    -webkit-text-fill-color: white !important;
+    background-color: #374151 !important;
+    background-image: none !important;
+    transition: background-color 5000s ease-in-out 0s;
+  }
+
+  /* Card components */
+  .card {
+    @apply rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-sm;
+  }
+
+  .card-hover {
+    @apply card transition-all duration-300 hover:shadow-lg hover:-translate-y-1;
+  }
+
+  /* Gradient backgrounds */
+  .hero-gradient {
+    background: radial-gradient(ellipse at center, rgba(99, 102, 241, 0.15) 0%, rgba(168, 85, 247, 0.1) 35%, rgba(236, 72, 153, 0.1) 70%, transparent 100%);
+  }
+
+  .dark .hero-gradient {
+    background: radial-gradient(ellipse at center, rgba(99, 102, 241, 0.15) 0%, rgba(168, 85, 247, 0.1) 35%, rgba(236, 72, 153, 0.1) 70%, rgba(10, 10, 10, 1) 100%);
+  }
+
+  /* Grid pattern overlay */
+  .grid-pattern {
+    background-image: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  .dark .grid-pattern {
+    background-image: radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  /* Glow effects */
+  .glow {
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.3);
+  }
+
+  .glow-accent {
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.3);
+  }
+
+  /* Sidebar navigation */
+  .nav-link {
+    @apply flex items-center px-4 py-2 text-sm font-medium rounded-md transition-colors;
+  }
+
+  .nav-link-active {
+    @apply nav-link bg-primary-100 dark:bg-primary-900/50 text-primary-700 dark:text-primary-300;
+  }
+
+  .nav-link-inactive {
+    @apply nav-link text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-gray-100;
+  }
+
+  /* Checkbox styles */
+  input[type="checkbox"] {
+    @apply appearance-none border-2 border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700;
+    @apply checked:bg-blue-600 checked:border-blue-600 dark:checked:bg-blue-600 dark:checked:border-blue-600;
+    @apply focus:ring-2 focus:ring-blue-500 focus:ring-offset-0;
+    @apply hover:border-blue-400 dark:hover:border-blue-400;
+    @apply transition-colors duration-200;
+  }
+
+  input[type="checkbox"]:checked {
+    background-image: url("data:image/svg+xml,%3csvg viewBox='0 0 16 16' fill='white' xmlns='http://www.w3.org/2000/svg'%3e%3cpath d='m13.854 3.646-7.5 7.5a.5.5 0 0 1-.708 0l-3.5-3.5a.5.5 0 1 1 .708-.708L6 10.293l7.146-7.147a.5.5 0 0 1 .708.708z'/%3e%3c/svg%3e");
+    background-size: 100% 100%;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+
+  input[type="checkbox"]:disabled {
+    @apply opacity-50 cursor-not-allowed;
+  }
+
+  input[type="checkbox"]:indeterminate {
+    @apply bg-blue-600 border-blue-600;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 16 16'%3e%3cpath stroke='white' stroke-linecap='round' stroke-linejoin='round' stroke-width='2' d='M4 8h8'/%3e%3c/svg%3e");
+    background-size: 100% 100%;
+    background-position: center;
+    background-repeat: no-repeat;
+  }
+
+  /* Custom scrollbar styles */
+  .custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: #d1d5db #f9fafb;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar {
+    height: 8px;
+    width: 8px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-track {
+    @apply bg-gray-100 dark:bg-gray-800;
+    border-radius: 3px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    @apply bg-gray-300 dark:bg-gray-600;
+    border-radius: 3px;
+  }
+
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    @apply bg-gray-400 dark:bg-gray-500;
+  }
+
+  /* Dark mode scrollbar */
+  .dark .custom-scrollbar {
+    scrollbar-color: #4b5563 #1f2937;
+  }
+}
+
+/* Animation classes */
+@layer utilities {
+  .fade-in {
+    animation: fadeInUp 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+    opacity: 0;
+    transform: translateY(30px);
+  }
+
+  .fade-in-delay-1 { animation-delay: 0.1s; }
+  .fade-in-delay-2 { animation-delay: 0.2s; }
+  .fade-in-delay-3 { animation-delay: 0.3s; }
+  .fade-in-delay-4 { animation-delay: 0.4s; }
+
+  .slide-in-left {
+    animation: slideInLeft 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+    opacity: 0;
+    transform: translateX(-40px);
+  }
+
+  .slide-in-right {
+    animation: slideInRight 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+    opacity: 0;
+    transform: translateX(40px);
+  }
+
+  .scale-in {
+    animation: scaleIn 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+    opacity: 0;
+    transform: scale(0.9);
+  }
+
+  .floating {
+    animation: floating 6s ease-in-out infinite;
+  }
+
+  .floating-delay {
+    animation: floating 6s ease-in-out infinite;
+    animation-delay: -3s;
+  }
+}
+
+/* Keyframes */
+@keyframes fadeInUp {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideInLeft {
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInRight {
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes scaleIn {
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes floating {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-20px); }
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-gray-100 dark:bg-gray-800;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-gray-300 dark:bg-gray-600 rounded-full;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-gray-400 dark:bg-gray-500;
+}
+
+/* Force Tailwind to generate dark mode classes */
+.FORCE_TAILWIND_GENERATION {
+  @apply bg-white dark:bg-gray-700 text-gray-900 dark:text-white border-gray-300 dark:border-gray-600 placeholder-gray-400 dark:placeholder-gray-500;
+}
+
+/* ========================================
+   PRINT STYLES - Complaint Print Preview
+   ======================================== */
+
+/* Hide elements during print */
+@media print {
+  /* Ocultar elementos de navegação e UI */
+  .no-print,
+  nav,
+  aside,
+  button:not(.print-button),
+  .sidebar,
+  .header-actions,
+  .dialog-backdrop,
+  footer.site-footer,
+  header.site-header,
+  .breadcrumbs,
+  .tabs,
+  .filters,
+  .pagination,
+  [role="dialog"]:not(.print-dialog),
+  [aria-hidden="true"] {
+    display: none !important;
+  }
+
+  /* Mostrar apenas conteúdo de impressão */
+  .print-only {
+    display: block !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    position: static !important;
+  }
+
+  /* Garantir que todo conteúdo dentro de .print-only seja visível */
+  .print-only * {
+    visibility: visible !important;
+  }
+
+  /* Resetar estilos de página */
+  body {
+    margin: 0;
+    padding: 0;
+    background: white !important;
+    color: black !important;
+  }
+
+  /* Configuração da página */
+  @page {
+    size: A4;
+    margin: 1.5cm 1.5cm 2cm 1.5cm;
+  }
+
+  /* Remover cores de fundo e sombras */
+  * {
+    background: transparent !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  /* Manter backgrounds essenciais para legibilidade */
+  .print-document,
+  .print-section {
+    background: white !important;
+  }
+
+  /* Evitar quebra de página em elementos */
+  .print-section,
+  .print-no-break {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  /* Quebra de página antes de seções importantes */
+  .print-page-break-before {
+    page-break-before: always;
+    break-before: page;
+  }
+
+  /* Tipografia otimizada para impressão */
+  .print-document {
+    font-family: 'Inter', 'Helvetica', 'Arial', sans-serif !important;
+    font-size: 10pt !important;
+    line-height: 1.4 !important;
+    color: black !important;
+  }
+
+  .print-document h1 {
+    font-size: 20pt !important;
+    font-weight: 700 !important;
+    color: black !important;
+    margin-bottom: 8pt !important;
+  }
+
+  .print-document h2 {
+    font-size: 14pt !important;
+    font-weight: 600 !important;
+    color: black !important;
+    margin-top: 12pt !important;
+    margin-bottom: 6pt !important;
+    border-bottom: 1pt solid #333 !important;
+    padding-bottom: 4pt !important;
+  }
+
+  .print-document h3 {
+    font-size: 12pt !important;
+    font-weight: 600 !important;
+    color: black !important;
+    margin-top: 8pt !important;
+    margin-bottom: 4pt !important;
+  }
+
+  .print-document p,
+  .print-document dd,
+  .print-document td,
+  .print-document li {
+    font-size: 10pt !important;
+    line-height: 1.4 !important;
+    color: black !important;
+  }
+
+  .print-document dt {
+    font-size: 8pt !important;
+    font-weight: 600 !important;
+    text-transform: uppercase !important;
+    color: #444 !important;
+  }
+
+  /* Tabelas para impressão */
+  .print-document table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    margin: 8pt 0 !important;
+  }
+
+  .print-document table th,
+  .print-document table td {
+    border: 1pt solid #ddd !important;
+    padding: 6pt !important;
+    text-align: left !important;
+    font-size: 9pt !important;
+  }
+
+  .print-document table th {
+    background-color: #f0f0f0 !important;
+    font-weight: 600 !important;
+  }
+
+  /* Bordas para seções */
+  .print-document header,
+  .print-document footer {
+    border-color: #333 !important;
+  }
+
+  /* Links - mostrar URL após o texto */
+  .print-document a[href]:after {
+    content: " (" attr(href) ")";
+    font-size: 8pt;
+    color: #666;
+  }
+
+  /* Listas */
+  .print-document ul,
+  .print-document ol {
+    padding-left: 20pt !important;
+    margin: 6pt 0 !important;
+  }
+
+  .print-document li {
+    margin: 2pt 0 !important;
+  }
+
+  /* Espaçamento entre seções */
+  .print-section {
+    margin-bottom: 12pt !important;
+  }
+
+  /* Rodapé com informações de impressão */
+  .print-document footer {
+    border-top: 2pt solid #333 !important;
+    padding-top: 8pt !important;
+    margin-top: 16pt !important;
+    font-size: 8pt !important;
+    color: #666 !important;
+  }
+
+  /* Grid para informações estruturadas */
+  .print-document .grid {
+    display: block !important;
+  }
+
+  .print-document .grid > div {
+    display: block !important;
+    margin-bottom: 6pt !important;
+  }
+
+  /* Remover cores de background em boxes informativos */
+  .print-document .bg-blue-50,
+  .print-document .bg-green-50,
+  .print-document .bg-gray-50,
+  .print-document .bg-yellow-50 {
+    background: transparent !important;
+    border: 1pt solid #ccc !important;
+    padding: 6pt !important;
+    margin: 6pt 0 !important;
+  }
+
+  /* Manter bordas coloridas para diferenciação */
+  .print-document .border-blue-500 {
+    border-left-color: #3b82f6 !important;
+    border-left-width: 3pt !important;
+  }
+
+  .print-document .border-green-500 {
+    border-left-color: #10b981 !important;
+    border-left-width: 3pt !important;
+  }
+
+  .print-document .border-gray-800 {
+    border-color: #1f2937 !important;
+  }
+
+  /* Otimização de espaço */
+  .print-document .mb-6,
+  .print-document .my-6 {
+    margin-bottom: 8pt !important;
+  }
+
+  .print-document .mt-6 {
+    margin-top: 8pt !important;
+  }
+
+  /* Contador de páginas (se necessário) */
+  @page {
+    @bottom-right {
+      content: "Página " counter(page) " de " counter(pages);
+      font-size: 8pt;
+      color: #666;
+    }
+  }
+
+  /* Prevenir widow/orphan lines */
+  .print-document p,
+  .print-document li {
+    orphans: 3;
+    widows: 3;
+  }
+
+  /* Otimizar quebras de linha em títulos */
+  .print-document h1,
+  .print-document h2,
+  .print-document h3 {
+    page-break-after: avoid;
+    break-after: avoid;
+  }
+}
